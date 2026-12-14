@@ -7,6 +7,16 @@
 
 日本語 | [English](README.en.md)
 
+## このフォークについて
+
+このリポジトリは [MaryCache/imozuru](https://github.com/MaryCache/imozuru) の非公式フォークです。AIエージェントが2段組の論文を読みやすいように、PDFの本文抽出を改善しました。
+
+Popplerの `pdftotext` が使える環境では、紙面の配置を保った従来のテキストに加えて、段組みから読み順を推定したMarkdownを生成します。Markdownにはページごとに、元のテキストの対応する行範囲を記載します。本文を検索したあと、該当箇所に戻って表や数値、引用を確認できます。
+
+> 以下のインストール手順はこのフォーク用です。公式版を使う場合は、取得元を `MaryCache/imozuru` に変更してください。Claude Codeでは両者のマーケットプレイス名が同じため、同時に登録できません。
+
+---
+
 imozuruは知らない分野を原文にたどりつくまで芋づる式に掘るClaude Codeのスキルです。
 Batesのberrypicking、Ellisの探索行動のモデル、Kuhlthauの探索過程の研究など、図書館情報学の情報探索の研究から考え方を応用しています。
 
@@ -116,13 +126,13 @@ Gear 3（および相棒 `imogui` の単一トピック主力）では、`ledger
 このリポジトリをマーケットプレイスとして追加し、プラグインとして入れます。
 
 ```text
-/plugin marketplace add MaryCache/imozuru
+/plugin marketplace add shikibuton10x/imozuru
 /plugin install imozuru@imozuru
 ```
 
 プラグインを入れると、imozuruとimoguiの両方が入ります。
 プラグインにはバージョン番号を付けていて、使っている人へ更新が届くのは、番号を上げたリリースのときだけです。
-`main` ブランチはいつも最新のリリースと同じ中身で、開発中の修正は `dev` ブランチにあります。
+このフォークの `main` ブランチには、公式版をベースにしたPDF抽出の変更が含まれます。
 自動で最新にしたいときは、`/plugin` のマーケットプレイスの画面で imozuru の自動更新を入れてください。
 手動で更新するときは `claude plugin marketplace update imozuru` を実行します。
 
@@ -131,7 +141,7 @@ Gear 3（および相棒 `imogui` の単一トピック主力）では、`ledger
 [skills](https://github.com/vercel-labs/skills) のCLIでも入れられます。
 
 ```sh
-npx skills add MaryCache/imozuru
+npx skills add shikibuton10x/imozuru
 ```
 
 このリポジトリの `skills/` にある `imozuru` と `imogui` を入れることができます。
@@ -145,7 +155,7 @@ npx skills add MaryCache/imozuru
 macOS / Linuxでは次のようにリンクを作れます。
 
 ```sh
-git clone https://github.com/MaryCache/imozuru ~/src/imozuru
+git clone https://github.com/shikibuton10x/imozuru ~/src/imozuru
 mkdir -p ~/.agents/skills
 ln -s ~/src/imozuru/skills/imozuru ~/.agents/skills/imozuru
 ln -s ~/src/imozuru/skills/imogui ~/.agents/skills/imogui

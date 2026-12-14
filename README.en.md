@@ -7,6 +7,16 @@
 
 [日本語](README.md) | English
 
+## About this fork
+
+This is an unofficial fork of [MaryCache/imozuru](https://github.com/MaryCache/imozuru). It improves PDF text extraction to help AI agents read research papers with two-column layouts.
+
+This fork keeps the original text file with its page layout intact. When Poppler’s `pdftotext` is available, it also generates Markdown in the estimated reading order. Each page in the Markdown file points to the corresponding lines in the text file, so you can search the text and then check tables, numbers, and quotations in context.
+
+> The commands below install this fork. To install the upstream version, use `MaryCache/imozuru` as the source. Both use the same marketplace name, so Claude Code can register only one at a time.
+
+---
+
 imozuru is a Claude Code skill that digs into an unfamiliar field, pulling one lead after another until it reaches the original sources.
 It applies ideas from information-seeking research in library and information science, such as Bates's berrypicking, Ellis's model of information-seeking behaviour, and Kuhlthau's Information Search Process.
 
@@ -118,13 +128,13 @@ Verified manuscripts and ledgers are rendered by `view.py build` without calling
 Add this repository as a marketplace and install the plugin.
 
 ```text
-/plugin marketplace add MaryCache/imozuru
+/plugin marketplace add shikibuton10x/imozuru
 /plugin install imozuru@imozuru
 ```
 
 Installing the plugin installs both imozuru and imogui.
 The plugin carries a version number, and users receive updates only when a release raises it.
-The `main` branch always matches the latest release; work in progress lives on the `dev` branch.
+The `main` branch of this fork includes the PDF extraction changes described above.
 To stay up to date automatically, turn on auto-update for imozuru in the marketplace screen of `/plugin`.
 To update by hand, run `claude plugin marketplace update imozuru`.
 
@@ -133,7 +143,7 @@ To update by hand, run `claude plugin marketplace update imozuru`.
 You can also install it with the [skills](https://github.com/vercel-labs/skills) CLI.
 
 ```sh
-npx skills add MaryCache/imozuru
+npx skills add shikibuton10x/imozuru
 ```
 
 You can install `imozuru` and `imogui`, both under `skills/` in this repository.
@@ -147,7 +157,7 @@ To use them in just one repository, put both skills in that repository's `.agent
 On macOS / Linux, you can create a link like this.
 
 ```sh
-git clone https://github.com/MaryCache/imozuru ~/src/imozuru
+git clone https://github.com/shikibuton10x/imozuru ~/src/imozuru
 mkdir -p ~/.agents/skills
 ln -s ~/src/imozuru/skills/imozuru ~/.agents/skills/imozuru
 ln -s ~/src/imozuru/skills/imogui ~/.agents/skills/imogui
