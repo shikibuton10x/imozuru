@@ -738,10 +738,11 @@ def is_poppler_pdftotext() -> bool:
     return not printed.strip() or "poppler" in printed.lower()
 
 
-def _pdftotext_command(pdf: Path, out: Path) -> list[str]:
+def _pdftotext_command(pdf: Path, out: Path, *, layout: bool = True) -> list[str]:
     # Xpdf の pdftotext（Git for Windows に入っている）は既定で Latin-1 を出すため、
     # -enc UTF-8 で出力の文字コードを決める。poppler の pdftotext も同じ引数を受け付ける（#3）
-    return ["pdftotext", "-layout", "-enc", "UTF-8", str(pdf), str(out)]
+    mode = ["-layout"] if layout else []
+    return ["pdftotext", *mode, "-enc", "UTF-8", str(pdf), str(out)]
 
 
 def _pdfminer_command(pdf: Path, out: Path) -> list[str]:
@@ -983,6 +984,94 @@ def build_pdf_page_index(text: str, source_file: str) -> dict | None:
             break
         start = stop + 1
     return {"version": PAGES_INDEX_VERSION, "source": source_file, "pages": pages}
+
+
+_READING_HEADER = re.compile(
+    rb"<!-- imozuru-reading-v1 pdf-sha256=([a-f0-9]{64}) txt-sha256=([a-f0-9]{64}) body-sha256=([a-f0-9]{64}) -->"
+)
+
+
+def _reading_inputs(view: Path) -> tuple[str, str] | None:
+    """自動生成後に編集されていない写しだけを再利用・更新の対象にする。"""
+    if view.is_symlink():
+        raise ValueError("読み順版が symlink")
+    if not view.exists():
+        return None
+    if view.is_file() and view.stat().st_size <= 2 * MAX_BYTES:
+        header, _, body = view.read_bytes().partition(b"\n")
+        match = _READING_HEADER.fullmatch(header)
+        if match and hashlib.sha256(body).hexdigest().encode() == match[3]:
+            return match[1].decode(), match[2].decode()
+    raise ValueError("同名のファイルがあるか、読み順版が編集済み")
+
+
+def _reading_body(pdf: Path, layout: str, pages: list[dict]) -> bytes:
+    """段をまたいで横に続く行を避ける。ページ番号と行範囲は引用用 .txt に合わせる。"""
+    if missing("pdftotext") or not is_poppler_pdftotext():
+        raise ValueError("Poppler の pdftotext が無い")
+    with tempfile.TemporaryDirectory(prefix=".imozuru-reading-") as tmp:
+        out = Path(tmp).resolve() / "reading.txt"
+        text = _run_pdf_extractor(_pdftotext_command(pdf.resolve(), out, layout=False), out)
+    if not text.strip() or is_garbled_pdf_text(text):
+        raise ValueError("読み順の抽出失敗・空・文字化け")
+    parts = text.removesuffix("\f").split("\f")
+    if len(parts) != len(pages):
+        raise ValueError("原文と読み順版のページ数が異なる")
+    name = pdf.with_suffix(".txt").name
+    blocks = []
+    for part, original, span in zip(parts, layout.split("\f"), pages):
+        if original.strip() and not part.strip():
+            raise ValueError(f"読み順版の {span['page']} ページ目が空")
+        blocks.append(f"<!-- p. {span['page']} -->\n"
+                      f"<!-- imozuru {name} L{span['start_line']}-L{span['end_line']} -->\n\n{part.strip()}")
+    return ("\n\n".join(blocks) + "\n").encode("utf-8")
+
+
+def refresh_pdf_reading(pdf: Path, *, expected_txt_sha256: str | None = None) -> bool:
+    """検査済みの PDF から検索・読解用の写しだけを作る。入力が同じなら False で再利用を示す。"""
+    sources = pdf.parent
+    derived = sources.parent / "derived"
+    if sources.name != "sources" or sources.is_symlink() or derived.is_symlink():
+        raise ValueError("保存先が sources/ 以外または symlink")
+    txt = pdf.with_suffix(".txt")
+    sidecar = pdf.with_suffix(_core.PAGES_INDEX_SUFFIX)
+    view = derived / f"{pdf.stem}.reading.md"
+    previous = _reading_inputs(view)
+    for path in (pdf, txt):
+        if path.is_symlink() or not path.is_file() or path.stat().st_size > MAX_BYTES:
+            raise ValueError(f"{path.name} が通常の原文でないか、上限を超えている")
+    pdf_hash = file_sha256(pdf)
+    if not pdf_hash:
+        raise ValueError("PDF が読めない")
+    data = txt.read_bytes()
+    txt_hash = hashlib.sha256(data).hexdigest()
+    if expected_txt_sha256 is not None and txt_hash != expected_txt_sha256:
+        raise ValueError("原文のハッシュが fetch-log.jsonl と異なる")
+    if previous and previous != (pdf_hash, txt_hash):
+        # 再取得成功後、抽出できなくても前の PDF の写しを残さない。
+        view.unlink()
+    if sidecar.is_symlink() or not sidecar.is_file() or sidecar.stat().st_size > MAX_BYTES:
+        raise ValueError("有効なページ索引が無い")
+    layout = data.decode("utf-8").replace("\r\n", "\n").replace("\r", "\n")
+    index = build_pdf_page_index(layout, txt.name)
+    if not index or index != json.loads(sidecar.read_text(encoding="utf-8")):
+        raise ValueError("ページ索引と原文の行が一致しない")
+    if previous == (pdf_hash, txt_hash):
+        return False
+    body = _reading_body(pdf, layout, index["pages"])
+    header = (f"<!-- imozuru-reading-v1 pdf-sha256={pdf_hash} txt-sha256={txt_hash} "
+              f"body-sha256={hashlib.sha256(body).hexdigest()} -->\n").encode("ascii")
+    if len(body) + len(header) > 2 * MAX_BYTES:
+        raise ValueError("読み順版が大きすぎる")
+    if sources.is_symlink() or derived.is_symlink() or pdf.is_symlink() or txt.is_symlink():
+        raise ValueError("抽出中に保存先が symlink に変わった")
+    if (file_sha256(pdf), file_sha256(txt)) != (pdf_hash, txt_hash):
+        raise ValueError("抽出中に原文が変わった")
+    if _reading_inputs(view) == (pdf_hash, txt_hash):
+        return False  # 同じ原文の読み順版が抽出中に別の処理で完成した
+    derived.mkdir(exist_ok=True)
+    _core.atomic_write_bytes(view, header + body)
+    return True
 
 
 def ocr_langs() -> str:
@@ -1708,6 +1797,12 @@ def save_verified(saved: Path, kept: Path, destination: Path, *, extras: tuple[P
         raise
     for backup in backups.values():
         backup.unlink()
+    # fetch と ingest の共通の確定点。読解用の写しの失敗は原文の OK/FAIL に影響させない。
+    if saved.suffix == ".pdf" and destination.name == "sources":
+        try:
+            refresh_pdf_reading(destination / saved.name)
+        except (OSError, ValueError, RecursionError, subprocess.SubprocessError) as exc:
+            print(f"警告: {clean(kept.name)} の読み順版は使わず原文を参照（{clean(str(exc))}）", file=sys.stderr)
     return destination / kept.name
 
 

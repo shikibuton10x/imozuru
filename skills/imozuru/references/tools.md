@@ -19,6 +19,8 @@
 
 - PDF: `.pdf` と `.txt` を保存する（`pdftotext -layout`・poppler か Xpdf。無ければ `pdfminer.six`）。Xpdf の `pdftotext` は日本語などの CID フォントの PDF を文字化けさせるため、`pdfminer.six`（か `pdf2txt.py`）があればそれを先に使い、Xpdf しか無く文字化けを検出した本文は保存せず `FAIL` にする（Issue #28）。
   - `fetch-log.jsonl` の `pdf_state` は、`binary_saved`（本体を保存）・`text_available`（本文を抽出できた）・`page_index_available`（ページ索引 `<名前>.pages.json` を書いた）の順に進む。`.pages.json` は付属の索引で、原文の本数にも内容ハッシュにも数えない（`dashboard.py` と `_core.py` と `imogui.py` が同じ計算にそろえている）。
+  - `fetch.py` と `ingest.py` は `sources/` に PDF を保存した後、Poppler の `pdftotext -enc UTF-8` で本文をもう一度抽出し、`derived/<名前>.reading.md` を作る。読み順は推定で、各ページに引用元の `.txt` の行範囲が付く。原文と索引はそのまま。ページ数の不一致、文字化け、ツールの欠落などは警告を出し、原文の取得結果を維持する。この処理で OCR は呼ばない。
+  - 既存の調査には `python3 "<このスキルのフォルダ>/scripts/pdf_reading.py" <話題のフォルダ>`。取得記録のハッシュとページ索引を照合し、通信せずに生成する。`OK` は生成、`CACHED` は再利用、`SKIP` は原文を直接参照（1件でもあれば終了値 1）。再取得で PDF か本文が変わると旧版を破棄する。手で編集した写しや同名の別ファイルは上書きしない。
   - 文字の層が無い PDF は `pdftoppm` と `tesseract` で OCR する。言語は tesseract の言語データに `jpn`・`jpn_vert` があれば英語に足し、環境変数 `IMOZURU_OCR_LANG` があればそれを使う（海外言語の例: `chi_sim+eng`、`kor+eng`、`deu+eng`、`fra+eng`、`rus+eng`、`ara+eng`）。
   - 読み取りの確信度が低いとき（言語データが合わず意味のない字の列になったとき）と、読めなかったページがあるときは OCR の結果を使わず、理由を添えて `FAIL` する。必要なコマンドが無いときは、足りないコマンドの名前を書いて `FAIL` する。
 - HTML: `.md` を保存する。[ax](https://github.com/yusukebe/ax) があれば ax で、無ければ標準ライブラリで本文を文字にする（見出しや表の形は ax のほうが残る）。取得はいつも `fetch.py` 自身が宛先を確かめながら行い、ax には取ってきた HTML を渡して変換だけさせる。

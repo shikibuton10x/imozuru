@@ -64,7 +64,8 @@ Gear 1 の検索役起動は合計4回（標準は0周目2本＋1周目2本、�
 5. 有料・ログイン・404 以外の `FAIL`（403・JS 描画・確認画面）はブラウザ取得で取り直し、全手段で `fetch.py` 同等の検査（PDF 3,000字、HTML と和文3割超 PDF は 1,000字、有料壁・ログイン壁・確認画面の検査）を通し、本当に短い資料は頁数や描画本文を確認して `python3 "<このスキルのフォルダ>/scripts/ingest.py" <sources_dir> --file <保存したファイル> --name <名前> --url <元のURL> --short-ok` で取り込む。
 6. Playwright はサンドボックスを明示（Python は `p.chromium.launch(chromium_sandbox=True)`、JS は `chromium.launch({ chromiumSandbox: true })`）し、起動不能でも `--no-sandbox` 付与・内側宛先接続・確認画面すり抜けを禁じ、ユーザー保存を `"<このスキルのフォルダ>/scripts/ingest.py"` で取り込む。
 7. 前周の `queries.jsonl` にある `deadends` は親が読み取り、次周の検索役依頼の固定節へ転記する。
-8. 保存した `.txt`・`.md` は grep で行番号と短い引用を確認して `map.md` の論点行に記し、探索中の要約や結論は記載しない。
+8. PDF の本文検索・読解には `derived/<名前>.reading.md` を優先する。該当ページのコメント（例 `<!-- imozuru paper.txt L41-L92 -->`）から `sources/paper.txt` の行範囲に戻る。範囲はページ全体を指す。表・数値・引用は原文で照合し、段組みや数式が曖昧なら PDF の同じページを見る。読み順版が無い場合や警告が出た場合は原文を直接読む。
+9. `sources/` の `.txt`・`.md` は grep で行番号と短い引用を確認して `map.md` の論点行に記し、探索中の要約や結論は記載しない。読み順版を別の出典に数えたり、その行番号を引用に使ったりしない。
 
 変換仕様やブラウザ取得の詳細は必要に応じて `references/tools.md` を参照する。
 
